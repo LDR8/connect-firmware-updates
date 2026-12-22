@@ -3,7 +3,7 @@
 What an operator sees change when they upgrade this module, newest release
 first. `version:` in `module.yaml` is the newest heading below.
 
-## Unreleased
+## 0.1.2 - 2026-12-22
 
 ### Fixed
 
