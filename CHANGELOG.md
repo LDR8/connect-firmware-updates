@@ -3,6 +3,13 @@
 What an operator sees change when they upgrade this module, newest release
 first. `version:` in `module.yaml` is the newest heading below.
 
+## Unreleased
+
+### Fixed
+
+- **Install now** starts the firmware installation. Before, it failed with "this build has no such
+  capability verb" after the firmware had been copied to the printer.
+
 ## 0.1.1 - 2026-11-26
 
 ### Fixed
