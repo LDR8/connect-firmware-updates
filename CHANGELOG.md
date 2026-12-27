@@ -3,6 +3,16 @@
 What an operator sees change when they upgrade this module, newest release
 first. `version:` in `module.yaml` is the newest heading below.
 
+## 0.1.3 - 2026-12-27
+
+### Changed
+
+- Only a person who may operate a printer can change its channel. Before, anyone who could open
+  the module could set the channel of any printer, and of ids that are no printer at all.
+- The channels in the module's status are only those of the printers the person may see.
+- The module now asks to check `observe` and `operate` for the person at the browser. Approve
+  the new requests when you update; the module still takes neither action itself.
+
 ## 0.1.2 - 2026-12-22
 
 ### Fixed

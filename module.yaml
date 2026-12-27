@@ -5,7 +5,7 @@
 # in go.mod.
 name: firmware-updates
 kind: sink
-version: 0.1.2
+version: 0.1.3
 license: MIT
 title: Firmware Updates
 summary: Checks GitHub for new Prusa Buddy firmware for every printer, on the stable or the beta channel you choose per printer. It installs only when you press the button and confirm.
@@ -58,6 +58,12 @@ needs:
 # by the browser half as the person who pressed the button.
 permissions:
   - write_storage
+# Ask whether the person at the browser may see a printer before showing its
+# channel, and may operate it before changing it. The module never observes or
+# operates a printer itself, so it only asks.
+checks:
+  - observe
+  - operate
 
 # Every connection the process makes outside Prusa Connect.
 egress:
