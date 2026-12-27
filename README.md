@@ -49,6 +49,7 @@ not switch it off while it flashes.
 | request | why |
 | --- | --- |
 | `write_storage` | the image is written into a storage of your server, so it can be sent to the printer from there |
+| check `observe`, `operate` | a printer's channel is shown only to who may see the printer, and changed only by who may operate it; the module takes neither action itself |
 | a data directory | the release list and the channel chosen for each printer |
 | `api.github.com`, `github.com`, `*.githubusercontent.com` | the release list and the images; nothing else is sent |
 

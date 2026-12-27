@@ -22,6 +22,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/prusa3d/prusa-connect/sdk/accessapi"
 	"github.com/prusa3d/prusa-connect/sdk/extension"
 	"github.com/prusa3d/prusa-connect/sdk/fault"
 	"github.com/prusa3d/prusa-connect/sdk/routesapi"
@@ -41,7 +43,7 @@ import (
 
 const (
 	name    = "firmware-updates"
-	release = extension.Version("0.1.2")
+	release = extension.Version("0.1.3")
 )
 
 // Settings is the module's configuration. Every key and its default is in
@@ -121,7 +123,7 @@ func run() error {
 
 	files := storageapi.NewClient(conn)
 
-	for method, handler := range methods(files) {
+	for method, handler := range methods(files, accessapi.NewClient(conn)) {
 		serves[method] = handler
 	}
 
@@ -136,7 +138,7 @@ func run() error {
 	return nil
 }
 
-func methods(files *storageapi.Client) wirerpc.Methods {
+func methods(files *storageapi.Client, access Access) wirerpc.Methods {
 	return wirerpc.Methods{
 		wirerpc.MethodInfo: func(context.Context, wirerpc.Call) (any, error) {
 			return routesapi.Describe(wirerpc.Info{
@@ -175,7 +177,7 @@ func methods(files *storageapi.Client) wirerpc.Methods {
 		wirerpc.MethodShutdown: func(context.Context, wirerpc.Call) (any, error) {
 			return nil, nil
 		},
-		routesapi.MethodServe: routesapi.Serve(routes(files)),
+		routesapi.MethodServe: routesapi.Serve(routes(files, access)),
 	}
 }
 
@@ -216,7 +218,7 @@ type statusAnswer struct {
 	Storage        string                       `json:"storage"`
 }
 
-func routes(files *storageapi.Client) http.Handler {
+func routes(files *storageapi.Client, access Access) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
@@ -224,10 +226,19 @@ func routes(files *storageapi.Client) http.Handler {
 		c := cat()
 		checked, lastErr := c.Checked()
 
+		// Only the printers the caller may observe.
+		channels, err := visibleChannels(access, r, c.Channels())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: GET /status: %v\n", name, err)
+			refuse(w, r, AccessUnknown.New("the printers you may see could not be read"))
+
+			return
+		}
+
 		out := statusAnswer{
 			DefaultChannel: s.DefaultChannel,
 			Error:          lastErr,
-			Channels:       c.Channels(),
+			Channels:       channels,
 			Models:         map[string]map[string]*Offer{},
 			Storage:        s.Storage,
 		}
@@ -260,13 +271,35 @@ func routes(files *storageapi.Client) http.Handler {
 			return
 		}
 
-		if err := cat().SetChannel(r.PathValue("id"), body.Channel); err != nil {
+		// Only a person who may operate the printer changes its channel. A
+		// printer this server does not have answers no, so no other id is kept.
+		device := r.PathValue("id")
+
+		allowed, err := may(access, r, actionOperate, device)
+
+		switch {
+		case errors.Is(err, accessapi.ErrInvalidQuestion):
+			refuse(w, r, BadRequest.New("the device id is not one"))
+
+			return
+		case err != nil && !errors.Is(err, errNoPerson):
+			fmt.Fprintf(os.Stderr, "%s: PUT %s: %v\n", name, r.URL.Path, err)
+			refuse(w, r, AccessUnknown.New("whether you may operate "+device+" could not be read"))
+
+			return
+		case !allowed:
+			refuse(w, r, NotAllowed.New("you may not operate the printer "+device))
+
+			return
+		}
+
+		if err := cat().SetChannel(device, body.Channel); err != nil {
 			refuse(w, r, BadRequest.New(err.Error()))
 
 			return
 		}
 
-		answer(w, http.StatusOK, map[string]any{"device": r.PathValue("id"), "channel": body.Channel})
+		answer(w, http.StatusOK, map[string]any{"device": device, "channel": body.Channel})
 	})
 
 	mux.HandleFunc("POST /refresh", func(w http.ResponseWriter, r *http.Request) {

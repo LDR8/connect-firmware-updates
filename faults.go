@@ -48,6 +48,24 @@ var (
 		fault.ShowDetail,
 	))
 
+	// NotAllowed is a person who may not operate the printer they asked to
+	// change, or a printer this server does not have.
+	NotAllowed = fault.Register(faultDomain, "NOT_ALLOWED", http.StatusForbidden, fault.Document(
+		"You may not change this printer",
+		"Ask an administrator for the right to operate this printer.",
+		fault.RetryNever,
+		fault.ShowDetail,
+	))
+
+	// AccessUnknown is the host not answering whether a person may act on a
+	// printer. Nothing was changed.
+	AccessUnknown = fault.Register(faultDomain, "ACCESS_UNKNOWN", http.StatusServiceUnavailable, fault.Document(
+		"Prusa Connect could not say whether you may do this",
+		"Nothing was changed. Try the same request again in a moment.",
+		fault.RetryAllowed,
+		fault.ShowDetail,
+	))
+
 	// GithubFailed is GitHub not answering, or answering with an error.
 	GithubFailed = fault.Register(faultDomain, "GITHUB_FAILED", http.StatusBadGateway, fault.Document(
 		"GitHub could not be read",

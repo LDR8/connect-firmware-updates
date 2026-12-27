@@ -5,6 +5,7 @@
 /.core/
 /release/
 /bin/
+/connect-firmware-updates
 /client/node_modules/
 /client/dist/
 /testdata/
